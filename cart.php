@@ -62,7 +62,7 @@ $cartTotal = $cart->getTotal();
                             </thead>
                             <tbody>
                                 <?php foreach ($cartItems as $item): ?>
-                                    <tr>
+                                    <tr data-product-id="<?php echo $item['product_id']; ?>">
                                         <td>
                                             <div class="cart-item-info">
                                                 <div class="cart-item-image">
@@ -77,13 +77,13 @@ $cartTotal = $cart->getTotal();
                                         </td>
                                         <td class="cart-item-price"><?php echo number_format($item['price'], 2); ?> ل.س جديدة</td>
                                         <td>
-                                            <div class="quantity-control">
-                                                <button type="button" onclick="updateQty(<?php echo $item['product_id']; ?>, <?php echo $item['quantity'] - 1; ?>)">−</button>
-                                                <input type="text" value="<?php echo $item['quantity']; ?>" readonly id="qty-<?php echo $item['product_id']; ?>">
-                                                <button type="button" onclick="updateQty(<?php echo $item['product_id']; ?>, <?php echo $item['quantity'] + 1; ?>)">+</button>
-                                            </div>
+                    <div class="quantity-control">
+                        <button type="button" onclick="updateQty(<?php echo $item['product_id']; ?>, -1)">−</button>
+                        <input type="text" value="<?php echo $item['quantity']; ?>" readonly id="qty-<?php echo $item['product_id']; ?>">
+                        <button type="button" onclick="updateQty(<?php echo $item['product_id']; ?>, 1)">+</button>
+                    </div>
                                         </td>
-                                        <td class="cart-item-price"><?php echo number_format($item['subtotal'], 2); ?> ل.س جديدة</td>
+                                        <td class="cart-item-price cart-item-subtotal"><?php echo number_format($item['subtotal'], 2); ?> ل.س جديدة</td>
                                         <td>
                                             <a href="<?php echo $baseUrl; ?>cart-remove.php?id=<?php echo $item['product_id']; ?>" class="btn btn-outline btn-sm" onclick="return confirm('حذف المنتج من السلة؟')" title="حذف">
                                                 <i class="fas fa-trash"></i>
@@ -99,19 +99,19 @@ $cartTotal = $cart->getTotal();
                 <div class="cart-summary">
                     <div class="cart-summary-row">
                         <span class="label">عدد المنتجات:</span>
-                        <span class="value"><?php echo count($cartItems); ?> منتج</span>
+                        <span class="value" id="cartItemsCount"><?php echo count($cartItems); ?> منتج</span>
                     </div>
                     <div class="cart-summary-row">
                         <span class="label">المجموع الفرعي:</span>
-                        <span class="value"><?php echo number_format($cartTotal, 2); ?> ل.س جديدة</span>
+                        <span class="value" id="cartTotal"><?php echo number_format($cartTotal, 2); ?> ل.س جديدة</span>
                     </div>
                     <div class="cart-summary-row">
                         <span class="label">التوصيل:</span>
                         <span class="value">يحدد عند الإرسال</span>
                     </div>
-                    <div class="cart-summary-row total">
+                    <div class="cart-summary-row">
                         <span class="label">المجموع الكلي:</span>
-                        <span class="value"><?php echo number_format($cartTotal, 2); ?> ل.س جديدة</span>
+                        <span class="value" id="cartTotalFinal"><?php echo number_format($cartTotal, 2); ?> ل.س جديدة</span>
                     </div>
                 </div>
 
@@ -124,17 +124,71 @@ $cartTotal = $cart->getTotal();
     </section>
 
     <script>
-    function updateQty(productId, newQty) {
+    function updateQty(productId, direction) {
+        const qtyInput = document.getElementById('qty-' + productId);
+        const currentQty = parseInt(qtyInput.value);
+        const newQty = currentQty + direction;
+
         if (newQty <= 0) {
-            window.location.href = '<?php echo $baseUrl; ?>cart-remove.php?id=' + productId;
-            return;
+            if (!confirm('حذف المنتج من السلة؟')) return;
         }
-        const form = document.createElement('form');
-        form.method = 'POST';
-        form.action = '<?php echo $baseUrl; ?>cart-update.php';
-        form.innerHTML = '<input type="hidden" name="product_id" value="' + productId + '"><input type="hidden" name="quantity" value="' + newQty + '">';
-        document.body.appendChild(form);
-        form.submit();
+
+        const formData = new FormData();
+        formData.append('product_id', productId);
+        formData.append('quantity', newQty);
+
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '<?php echo $baseUrl; ?>cart-update.php', true);
+        xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+        xhr.onload = function() {
+            if (xhr.status === 200) {
+                try {
+                    const data = JSON.parse(xhr.responseText);
+                    if (data.success) {
+                        updateCartUI(productId, data);
+                    }
+                } catch (e) {
+                    window.location.href = '<?php echo $baseUrl; ?>cart.php';
+                }
+            }
+        };
+        xhr.onerror = function() {
+            window.location.href = '<?php echo $baseUrl; ?>cart.php';
+        };
+        xhr.send(formData);
+    }
+
+    function updateCartUI(productId, data) {
+        const row = document.querySelector('tr[data-product-id="' + productId + '"]');
+        const qtyInput = document.getElementById('qty-' + productId);
+
+        if (!qtyInput) return;
+
+        if (data.removed) {
+            if (row) {
+                row.remove();
+            }
+            if (data.empty) {
+                window.location.reload();
+                return;
+            }
+        } else {
+            qtyInput.value = data.currentQty;
+            const subtotalCell = row ? row.querySelector('.cart-item-subtotal') : null;
+            if (subtotalCell) {
+                subtotalCell.textContent = parseFloat(data.subtotal).toFixed(2) + ' ل.س جديدة';
+            }
+        }
+
+        const cartItemsCountEl = document.getElementById('cartItemsCount');
+        if (cartItemsCountEl) {
+            cartItemsCountEl.textContent = data.cartItemsCount + ' منتج';
+        }
+
+        const cartTotalEl = document.getElementById('cartTotalFinal');
+        if (cartTotalEl) {
+            cartTotalEl.textContent = parseFloat(data.cartTotal).toFixed(2) + ' ل.س جديدة';
+        }
     }
     </script>
 

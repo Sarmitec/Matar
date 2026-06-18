@@ -57,5 +57,19 @@ if (!class_exists('User')) {
     public function isCustomer() {
         return isset($_SESSION['user_role']) && $_SESSION['user_role'] === 'customer';
     }
-}
-}
+
+    public function getAll($limit = 100, $offset = 0) {
+        $sql = "SELECT id, username, email, role, store_name, phone, address, created_at FROM users ORDER BY created_at DESC LIMIT :limit OFFSET :offset";
+        $stmt = $this->db->getConnection()->prepare($sql);
+        $stmt->bindValue(':limit', (int)$limit, PDO::PARAM_INT);
+        $stmt->bindValue(':offset', (int)$offset, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function countAll() {
+        $sql = "SELECT COUNT(*) FROM users";
+        $stmt = $this->db->getConnection()->query($sql);
+        return (int)$stmt->fetchColumn();
+    }
+}}

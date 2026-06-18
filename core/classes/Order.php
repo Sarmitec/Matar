@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../classes/Database.php';
+require_once __DIR__ . '/Inventory.php';
 
 class Order {
     private $db;
@@ -36,6 +37,8 @@ class Order {
         ]);
         $order_id = $this->db->lastInsertId();
 
+        $inventory = new Inventory();
+
         foreach ($cart_items as $item) {
             $sql = "INSERT INTO order_items (order_id, product_id, product_name, price, quantity) 
                     VALUES (:order_id, :product_id, :product_name, :price, :quantity)";
@@ -48,8 +51,14 @@ class Order {
                 ':quantity' => $item['quantity']
             ]);
 
-            $this->db->getConnection()->prepare("UPDATE products SET stock = stock - :quantity WHERE id = :id")
-                ->execute([':quantity' => $item['quantity'], ':id' => $item['product_id']]);
+            $inventory->create(
+                $item['product_id'],
+                'sale',
+                -$item['quantity'],
+                'order_item',
+                $order_id,
+                'بيع - طلب ' . $order_number
+            );
         }
 
         return $order_id;

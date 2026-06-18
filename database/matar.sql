@@ -33,6 +33,8 @@ CREATE TABLE IF NOT EXISTS `products` (
   `image` VARCHAR(255) DEFAULT NULL,
   `featured` TINYINT(1) NOT NULL DEFAULT 0,
   `active` TINYINT(1) NOT NULL DEFAULT 1,
+  `last_restock_date` DATE DEFAULT NULL,
+  `min_stock_threshold` INT UNSIGNED NOT NULL DEFAULT 10,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (`category_id`) REFERENCES `categories`(`id`) ON DELETE SET NULL
@@ -60,7 +62,7 @@ CREATE TABLE IF NOT EXISTS `order_items` (
   `price` DECIMAL(10,2) NOT NULL,
   `quantity` INT UNSIGNED NOT NULL,
   FOREIGN KEY (`order_id`) REFERENCES `orders`(`id`) ON DELETE CASCADE,
-  FOREIGN KEY (`product_id`) REFERENCES `products`(`id`) ON DELETE SET NULL
+  FOREIGN KEY (`product_id`) REFERENCES `products`(`id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS `cart_items` (
@@ -73,6 +75,24 @@ CREATE TABLE IF NOT EXISTS `cart_items` (
   FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE,
   FOREIGN KEY (`product_id`) REFERENCES `products`(`id`) ON DELETE CASCADE,
   UNIQUE KEY `user_product` (`user_id`,`product_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `inventory_log` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `product_id` INT UNSIGNED NOT NULL,
+  `type` ENUM('sale','return','restock','adjustment','waste') NOT NULL,
+  `quantity` INT NOT NULL,
+  `stock_before` INT UNSIGNED NOT NULL,
+  `stock_after` INT UNSIGNED NOT NULL,
+  `reference_type` VARCHAR(50) DEFAULT NULL,
+  `reference_id` INT UNSIGNED DEFAULT NULL,
+  `notes` TEXT DEFAULT NULL,
+  `created_by` INT UNSIGNED DEFAULT NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (`product_id`) REFERENCES `products`(`id`) ON DELETE CASCADE,
+  FOREIGN KEY (`created_by`) REFERENCES `users`(`id`) ON DELETE SET NULL,
+  INDEX `idx_product` (`product_id`),
+  INDEX `idx_created_at` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 INSERT INTO `categories` (`name`, `slug`) VALUES

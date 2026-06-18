@@ -17,6 +17,7 @@ require_once APP_ROOT . '/classes/Product.php';
 require_once APP_ROOT . '/classes/Category.php';
 require_once APP_ROOT . '/classes/Cart.php';
 require_once APP_ROOT . '/classes/Order.php';
+require_once APP_ROOT . '/classes/Inventory.php';
 
 $db = Database::getInstance();
 $userModel = new User();
